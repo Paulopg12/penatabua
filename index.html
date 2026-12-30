@@ -5,6 +5,11 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
 		<meta name="theme-color" content="#160d08">
+		<!-- Icone na tela inicial do celular: abre sem a barra do navegador. -->
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+		<meta name="apple-mobile-web-app-title" content="Pé na Tábua">
 		<title>Pé na Tábua</title>
 		<style>
 html, body, #canvas { margin: 0; padding: 0; border: 0; }
@@ -49,9 +54,47 @@ return s.call(this, h, t); }; })();
 			<div id="frase">Baixando o jogo</div>
 			<div id="status-notice"></div>
 		</div>
+		<script>
+// Som no celular. O navegador so libera depois de um toque e pode calar de novo (ligacao, troca de aplicativo);
+// o iPhone ainda cala o som das paginas quando a chave de silencioso esta ligada, a nao ser que a pagina se declare tocador.
+(() => {
+	const Som = window.AudioContext || window.webkitAudioContext;
+	if (!Som) return;
+	const abertos = [];
+	const dedo = navigator.maxTouchPoints > 0;
+	const iphone = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+	window.AudioContext = class extends Som { constructor(...a) { super(...a); abertos.push(this); } };
+	let mudo = null;
+	function tocador() {
+		if (!iphone) return;
+		if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; return; } catch (e) {} }
+		if (!mudo) {  // iPhone antigo: um som vazio em laco faz o mesmo papel
+			const n = 4000, b = new DataView(new ArrayBuffer(44 + n)), t = (p, x) => [...x].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
+			t(0, 'RIFF'); b.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+			b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true);
+			for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+			mudo = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })));
+			mudo.loop = true;
+			mudo.setAttribute('playsinline', '');
+		}
+		if (mudo.paused) mudo.play().catch(() => {});
+	}
+	function liga() {
+		if (document.hidden) return;
+		for (const c of abertos) if (c.state !== 'running') c.resume().catch(() => {});
+	}
+	tocador();
+	for (const n of ['touchend', 'pointerup', 'click', 'keydown']) window.addEventListener(n, () => { tocador(); liga(); }, { capture: true, passive: true });
+	if (dedo) document.addEventListener('visibilitychange', () => {  // fora da tela o celular fica quieto
+		if (!document.hidden) { liga(); return; }
+		if (mudo) mudo.pause();
+		for (const c of abertos) c.suspend().catch(() => {});
+	});
+})();
+		</script>
 		<script src="motor-f3dc91e4.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"motor-f3dc91e4","mainPack":"base-e01cfaa2.pck","experimentalVK":true,"fileSizes":{"base-e01cfaa2.pck":9758568,"motor-f3dc91e4.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"motor-f3dc91e4","mainPack":"base-8ab25fa6.pck","experimentalVK":true,"fileSizes":{"base-8ab25fa6.pck":9759912,"motor-f3dc91e4.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 // Carros e musicas que chegam depois da abertura (scripts/pacotes.gd). Devolve os bytes ou o motivo da falha.
