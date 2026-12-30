@@ -51,7 +51,7 @@ return s.call(this, h, t); }; })();
 		</div>
 		<script src="motor-f3dc91e4.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"motor-f3dc91e4","mainPack":"base-8b8850bb.pck","experimentalVK":true,"fileSizes":{"base-8b8850bb.pck":9270048,"motor-f3dc91e4.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"motor-f3dc91e4","mainPack":"base-e01cfaa2.pck","experimentalVK":true,"fileSizes":{"base-e01cfaa2.pck":9758568,"motor-f3dc91e4.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 // Carros e musicas que chegam depois da abertura (scripts/pacotes.gd). Devolve os bytes ou o motivo da falha.
@@ -76,11 +76,23 @@ window.baixarPacote = (url, volta) => {
 		tela.className = 'falhou';
 		document.getElementById('status-notice').textContent = motivo;
 	}
+	// O navegador guarda a pagina por uns minutos: se o site ja tem outra versao, troca antes de comecar (uma vez).
+	const base = (t) => (t.match(/base-[0-9a-f]+\.pck/) || [''])[0];
+	const minha = base(document.documentElement.innerHTML);
+	fetch(location.pathname, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
+		const nova = base(t);
+		if (minha && nova && nova !== minha && sessionStorage.getItem('troca') !== nova) {
+			sessionStorage.setItem('troca', nova);
+			fetch(location.href, { cache: 'reload' }).finally(() => location.reload());
+		}
+	}).catch(() => {});
 	const falta = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (falta.length) {
 		falhou('Este navegador não tem o que o jogo precisa. Atualize ou tente no Chrome, no Edge ou no Safari mais novo. Falta: ' + falta.join(', '));
 		return;
 	}
+	// O jogo avisa quando ja preparou tudo atras desta tela (scripts/aquecer.gd).
+	const pronto = new Promise((r) => { window.jogoPronto = r; });
 	engine.startGame({
 		onProgress(atual, total) {
 			if (atual <= 0 || total <= 0) return;
@@ -92,7 +104,7 @@ window.baixarPacote = (url, volta) => {
 				frase.textContent = 'Esquentando o motor';
 			}
 		},
-	}).then(() => { tela.remove(); sessionStorage.removeItem('denovo'); }, (erro) => falhou('O jogo não abriu. Recarregue a página para tentar de novo. ' + (erro && erro.message || erro || '')));
+	}).then(() => Promise.race([pronto, new Promise((r) => setTimeout(r, 15000))])).then(() => { tela.remove(); sessionStorage.removeItem('denovo'); }, (erro) => falhou('O jogo não abriu. Recarregue a página para tentar de novo. ' + (erro && erro.message || erro || '')));
 })();
 		</script>
 	</body>
